@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   DoorOpen,
   Eye,
   Flag,
   Headphones,
+  LogOut,
   RotateCcw,
+  Settings,
+  ShieldCheck,
   Sparkles,
   Star,
 } from "lucide-react";
@@ -21,6 +25,7 @@ interface TeacherBoardProps {
   student: Student;
   onStudentUpdated: (student: Student, pointsDelta: number) => void;
   onSwitchToStudentView: () => void;
+  onLogoutStaff: () => void;
 }
 
 type ScoreValue = 0 | 1 | 2 | 3 | null;
@@ -48,7 +53,9 @@ export function TeacherBoard({
   student,
   onStudentUpdated,
   onSwitchToStudentView,
+  onLogoutStaff,
 }: TeacherBoardProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [scores, setScores] = useState<{
     entry: ScoreValue;
     focus: ScoreValue;
@@ -206,14 +213,55 @@ export function TeacherBoard({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onSwitchToStudentView}
-            className="flex shrink-0 items-center gap-1 rounded-xl border border-cyan-neon/35 bg-cyan-neon/10 px-2.5 py-1.5 text-xs font-bold text-cyan-neon transition active:scale-95"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            תצוגת תלמיד
-          </button>
+          <div className="relative flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onSwitchToStudentView}
+              className="flex items-center gap-1 rounded-xl border border-cyan-neon/35 bg-cyan-neon/10 px-2.5 py-1.5 text-xs font-bold text-cyan-neon transition active:scale-95"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              תצוגת תלמיד
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="הגדרות צוות"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-navy/80 text-slate-300 transition hover:border-cyan-neon/40 hover:text-white active:scale-95"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+
+            {menuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="arcade-card absolute left-0 top-10 z-30 w-44 rounded-2xl p-1.5 shadow-xl">
+                  <Link
+                    href="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-cyan-neon" />
+                    ניהול מחנכת
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onLogoutStaff();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/15"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    התנתק ממצב מורה
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Compact Progress Bar */}

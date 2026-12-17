@@ -1,49 +1,37 @@
 import { NextResponse } from "next/server";
 import { isValidStaffRequest } from "@/lib/auth";
 import {
+  generateShortStudentSlug,
   getSql,
   isDatabaseConfigured,
-  isMissingTableError,
   listStudents,
+  sanitizeSlug,
 } from "@/lib/db";
 import type { AvatarId } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 const VALID_AVATARS: AvatarId[] = ["gamer", "cyber", "robot", "ninja", "star"];
-
-function sanitizeSlug(input: string): string {
-  const ascii = input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return ascii.slice(0, 32);
-}
-
-function generateStudentId(name: string): string {
-  const base = sanitizeSlug(name);
-  const rand = Math.random().toString(36).slice(2, 6);
-  return base ? `${base}-${rand}` : `s-${rand}${Date.now().toString(36).slice(-3)}`;
-}
 
 export async function GET() {
   if (!isDatabaseConfigured()) {
     return NextResponse.json(
       { error: "DATABASE_URL לא מוגדר", students: [] },
-      { status: 503 }
+      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 
   try {
     const students = await listStudents();
-    return NextResponse.json({ students });
+    return NextResponse.json(
+      { students },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch (err) {
-    if (isMissingTableError(err)) {
-      return NextResponse.json({ students: [], needsInit: true });
-    }
     console.error("GET /api/students error:", err);
     return NextResponse.json(
       { error: "שגיאה בטעינת התלמידים" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 }
@@ -88,7 +76,7 @@ export async function POST(request: Request) {
       typeof body.id === "string" && body.id.trim().length > 0
         ? sanitizeSlug(body.id)
         : "";
-    const id = customId || generateStudentId(name);
+    const id = customId || (await generateShortStudentSlug(name));
 
     const sql = getSql();
     const rows = await sql`

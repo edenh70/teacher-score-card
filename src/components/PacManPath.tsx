@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { TrackProgress } from "@/lib/types";
 
@@ -83,15 +83,20 @@ export function PacManPath({
       ? Math.max(0, Math.min(animateFromCircle, totalCircles))
       : targetPacIndex;
 
+  const hasMountedRef = useRef(false);
   const [pacIndex, setPacIndex] = useState(initialIndex);
 
   useEffect(() => {
-    setPacIndex(initialIndex);
-    if (initialIndex === targetPacIndex) return;
-    const timer = window.setTimeout(() => {
-      setPacIndex(targetPacIndex);
-    }, 350);
-    return () => window.clearTimeout(timer);
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      if (initialIndex === targetPacIndex) return;
+      const timer = window.setTimeout(() => {
+        setPacIndex(targetPacIndex);
+      }, 350);
+      return () => window.clearTimeout(timer);
+    }
+
+    setPacIndex(targetPacIndex);
   }, [initialIndex, targetPacIndex]);
 
   const pacCoord = coords[pacIndex] ?? coords[0];

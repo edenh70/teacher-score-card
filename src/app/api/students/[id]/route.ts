@@ -7,6 +7,8 @@ import {
 } from "@/lib/db";
 import type { AvatarId } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 const VALID_AVATARS: AvatarId[] = ["gamer", "cyber", "robot", "ninja", "star"];
 
 type RouteContext = {
@@ -15,19 +17,30 @@ type RouteContext = {
 
 export async function GET(_request: Request, context: RouteContext) {
   if (!isDatabaseConfigured()) {
-    return NextResponse.json({ error: "DATABASE_URL לא מוגדר" }, { status: 503 });
+    return NextResponse.json(
+      { error: "DATABASE_URL לא מוגדר" },
+      { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 
   try {
     const { id } = await context.params;
     const data = await getStudentWithTodayPoints(id);
     if (!data.student) {
-      return NextResponse.json({ error: "תלמיד לא נמצא" }, { status: 404 });
+      return NextResponse.json(
+        { error: "תלמיד לא נמצא" },
+        { status: 404, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
     }
-    return NextResponse.json(data);
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (err) {
     console.error("GET /api/students/[id] error:", err);
-    return NextResponse.json({ error: "שגיאה בטעינת נתונים" }, { status: 500 });
+    return NextResponse.json(
+      { error: "שגיאה בטעינת נתונים" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }
 

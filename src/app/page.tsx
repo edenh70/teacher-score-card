@@ -1,7 +1,7 @@
 import { HomeClient } from "@/components/HomeClient";
 import {
+  initializeDatabase,
   isDatabaseConfigured,
-  isMissingTableError,
   listStudents,
 } from "@/lib/db";
 import type { Student } from "@/lib/types";
@@ -10,26 +10,22 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const dbConfigured = isDatabaseConfigured();
-  let students: Student[] = [];
-  let needsInit = false;
+  let demoStudent: Student | null = null;
 
   if (dbConfigured) {
     try {
-      students = await listStudents();
-    } catch (err) {
-      if (isMissingTableError(err)) {
-        needsInit = true;
-      } else {
-        console.error("HomePage DB load error:", err);
+      let students = await listStudents();
+      if (students.length === 0) {
+        const init = await initializeDatabase();
+        students = init.students;
       }
+      demoStudent = students[0] ?? null;
+    } catch (err) {
+      console.error("HomePage DB load error:", err);
     }
   }
 
   return (
-    <HomeClient
-      initialStudents={students}
-      dbConfigured={dbConfigured}
-      needsInit={needsInit}
-    />
+    <HomeClient demoStudent={demoStudent} dbConfigured={dbConfigured} />
   );
 }

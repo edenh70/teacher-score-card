@@ -32,7 +32,7 @@ export function PinModal({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/auth/verify", {
+      const res = await fetch("/api/auth/pin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin: nextPin }),

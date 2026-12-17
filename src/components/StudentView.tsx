@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { ArrowRight, KeyRound, Map, Sparkles, Trophy, X } from "lucide-react";
 import { calculateCatchUp, calculateProgress } from "@/lib/points";
@@ -27,54 +27,96 @@ export function StudentView({
 }: StudentViewProps) {
   const [activeTab, setActiveTab] = useState<"path" | "trophies">("path");
   const [catchUp, setCatchUp] = useState<CatchUpSummary | null>(null);
+  const [bannerText, setBannerText] = useState<string | null>(null);
+
+  const hasMountedRef = useRef(false);
+  const prevPointsRef = useRef<number>(student.total_points);
 
   const progress = calculateProgress(
     student.total_points,
     student.points_per_medal
   );
 
-  // "Welcome Home" Catch-Up Animation using localStorage
+  // Welcome Home catch-up on mount + Live Sync celebration on subsequent point updates
   useEffect(() => {
     const storageKey = `last_seen_points_${student.id}`;
-    let previousPoints: number | null = null;
 
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw !== null) {
-        const parsed = Number(raw);
-        if (Number.isFinite(parsed)) {
-          previousPoints = parsed;
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      prevPointsRef.current = student.total_points;
+
+      let previousPoints: number | null = null;
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw !== null) {
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) {
+            previousPoints = parsed;
+          }
+        }
+        window.localStorage.setItem(storageKey, String(student.total_points));
+      } catch {
+        return;
+      }
+
+      if (previousPoints !== null && student.total_points > previousPoints) {
+        const summary = calculateCatchUp(
+          previousPoints,
+          student.total_points,
+          student.points_per_medal
+        );
+        setCatchUp(summary);
+        setBannerText(`איזה יום! צברת +${summary.pointsDelta} נקודות חדשות!`);
+
+        if (summary.shouldConfetti) {
+          const t = window.setTimeout(() => {
+            void confetti({
+              particleCount: summary.newMedals > 0 ? 110 : 65,
+              spread: 75,
+              origin: { y: 0.6 },
+              colors: ["#00E5FF", "#FFB800", "#FFE082", "#34D399"],
+            });
+          }, 450);
+          return () => window.clearTimeout(t);
         }
       }
+      return;
+    }
+
+    // Subsequent live update from 4s polling or window focus
+    const prevPoints = prevPointsRef.current;
+    prevPointsRef.current = student.total_points;
+
+    try {
       window.localStorage.setItem(storageKey, String(student.total_points));
     } catch {
-      return;
+      // Ignore storage errors
     }
 
-    if (previousPoints === null) {
-      return;
-    }
-
-    if (student.total_points > previousPoints) {
+    if (student.total_points > prevPoints) {
       const summary = calculateCatchUp(
-        previousPoints,
+        prevPoints,
         student.total_points,
         student.points_per_medal
       );
       setCatchUp(summary);
+      setBannerText(`יש! קיבלת +${summary.pointsDelta} נקודות חדשות!`);
 
       if (summary.shouldConfetti) {
-        const fire = () => {
+        const t = window.setTimeout(() => {
           void confetti({
-            particleCount: summary.newMedals > 0 ? 110 : 65,
-            spread: 75,
-            origin: { y: 0.6 },
+            particleCount: summary.newMedals > 0 ? 120 : 70,
+            spread: 80,
+            origin: { y: 0.58 },
             colors: ["#00E5FF", "#FFB800", "#FFE082", "#34D399"],
           });
-        };
-        const t = window.setTimeout(fire, 450);
+        }, 250);
         return () => window.clearTimeout(t);
       }
+    } else if (student.total_points < prevPoints) {
+      // Handle Undo or Demo Reset cleanly
+      setCatchUp(null);
+      setBannerText(null);
     }
   }, [student.id, student.total_points, student.points_per_medal]);
 
@@ -128,17 +170,15 @@ export function StudentView({
 
       {/* Main Content */}
       <main className="flex-1 px-3.5 pt-1">
-        {/* Welcome Home Catch-Up Banner */}
-        {catchUp && catchUp.pointsDelta > 0 && (
+        {/* Joyful Catch-Up / Live Update Toast Banner */}
+        {catchUp && catchUp.pointsDelta > 0 && bannerText && (
           <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-gold/70 bg-gradient-to-l from-amber-500/25 via-cyan-neon/15 to-surface px-3.5 py-2.5 shadow-neon-gold">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-gold">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-black text-white">
-                  איזה יום! צברת +{catchUp.pointsDelta} נקודות חדשות!
-                </p>
+                <p className="text-sm font-black text-white">{bannerText}</p>
                 {(catchUp.newTrophies > 0 ||
                   catchUp.newMedals > 0 ||
                   catchUp.crossedHalfway) && (
@@ -154,7 +194,10 @@ export function StudentView({
             </div>
             <button
               type="button"
-              onClick={() => setCatchUp(null)}
+              onClick={() => {
+                setCatchUp(null);
+                setBannerText(null);
+              }}
               aria-label="סגירת הודעה"
               className="rounded-lg p-1 text-slate-300 hover:bg-white/10"
             >

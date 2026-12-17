@@ -137,9 +137,19 @@ function renderArcadeIcon(size) {
   return encodePng(size, size, rgba);
 }
 
-const outDir = path.join(process.cwd(), "public", "icons");
+const publicDir = path.join(process.cwd(), "public");
+const outDir = path.join(publicDir, "icons");
 fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(path.join(outDir, "icon-192.png"), renderArcadeIcon(192));
-fs.writeFileSync(path.join(outDir, "icon-512.png"), renderArcadeIcon(512));
-fs.writeFileSync(path.join(outDir, "apple-touch-icon.png"), renderArcadeIcon(180));
-console.log("Generated PWA icons in public/icons/");
+
+const icon192 = renderArcadeIcon(192);
+const icon512 = renderArcadeIcon(512);
+const apple180 = renderArcadeIcon(180);
+
+fs.writeFileSync(path.join(publicDir, "icon-192.png"), icon192);
+fs.writeFileSync(path.join(publicDir, "icon-512.png"), icon512);
+fs.writeFileSync(path.join(publicDir, "apple-touch-icon.png"), apple180);
+
+fs.writeFileSync(path.join(outDir, "icon-192.png"), icon192);
+fs.writeFileSync(path.join(outDir, "icon-512.png"), icon512);
+fs.writeFileSync(path.join(outDir, "apple-touch-icon.png"), apple180);
+console.log("Generated PWA icons in public/ and public/icons/");

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { initializeDatabase, isDatabaseConfigured } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 async function handleInit() {
   if (!isDatabaseConfigured()) {
     return NextResponse.json(

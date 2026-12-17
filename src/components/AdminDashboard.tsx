@@ -11,6 +11,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   Users,
@@ -44,9 +45,11 @@ export function AdminDashboard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Add/Edit modal state
+  // Add/Edit & Demo Reset modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [resetTarget, setResetTarget] = useState<Student | null>(null);
+  const [resetting, setResetting] = useState(false);
   const [form, setForm] = useState<StudentFormState>({
     id: "",
     name: "",
@@ -60,8 +63,8 @@ export function AdminDashboard() {
     setErrorMsg(null);
     try {
       const [studentsRes, logsRes] = await Promise.all([
-        fetch("/api/students"),
-        fetch("/api/logs", { headers: getStaffHeaders() }),
+        fetch("/api/students", { cache: "no-store" }),
+        fetch("/api/logs", { headers: getStaffHeaders(), cache: "no-store" }),
       ]);
 
       const studentsData = (await studentsRes.json()) as {
@@ -110,8 +113,9 @@ export function AdminDashboard() {
       }
 
       try {
-        const res = await fetch("/api/auth/verify", {
+        const res = await fetch("/api/auth/pin", {
           headers: getStaffHeaders(),
+          cache: "no-store",
         });
         const data = (await res.json()) as { valid?: boolean };
         if (!active) return;
@@ -272,6 +276,28 @@ export function AdminDashboard() {
     }
   }
 
+  async function handleConfirmReset() {
+    if (!resetTarget || resetting) return;
+    setResetting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/students/${resetTarget.id}/reset`, {
+        method: "POST",
+        headers: getStaffHeaders(),
+      });
+      if (!res.ok) {
+        setErrorMsg("לא ניתן לאפס את הנקודות כעת");
+        return;
+      }
+      setResetTarget(null);
+      await loadDashboardData();
+    } catch {
+      setErrorMsg("שגיאה באיפוס הנקודות");
+    } finally {
+      setResetting(false);
+    }
+  }
+
   function handleLogout() {
     clearStaffToken();
     setAuthorized(false);
@@ -330,7 +356,7 @@ export function AdminDashboard() {
             className="flex items-center gap-1 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-200"
           >
             <LogOut className="h-3.5 w-3.5" />
-            נעילת צוות
+            התנתק ממצב מורה
           </button>
         </div>
       </header>
@@ -447,11 +473,11 @@ export function AdminDashboard() {
                     </span>
                   </div>
 
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => void handleCopyNfcLink(student.id)}
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition active:scale-95 ${
+                      className={`flex min-w-[140px] flex-1 items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition active:scale-95 ${
                         isCopied
                           ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
                           : "border-cyan-neon/40 bg-cyan-neon/10 text-cyan-neon"
@@ -460,7 +486,7 @@ export function AdminDashboard() {
                       {isCopied ? (
                         <>
                           <Check className="h-3.5 w-3.5" />
-                          הקישור הועתק!
+                          הועתק!
                         </>
                       ) : (
                         <>
@@ -477,6 +503,15 @@ export function AdminDashboard() {
                       <ExternalLink className="h-3.5 w-3.5" />
                       פתח
                     </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => setResetTarget(student)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/20 active:scale-95"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      איפוס נקודות (הדגמה)
+                    </button>
                   </div>
                 </article>
               );
@@ -600,7 +635,7 @@ export function AdminDashboard() {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, id: e.target.value }))
                     }
-                    placeholder="daniel-10"
+                    placeholder="daniel"
                     className="w-full rounded-xl border border-white/15 bg-navy px-3 py-2 text-left font-mono text-sm text-cyan-neon outline-none focus:border-cyan-neon"
                   />
                 </div>
@@ -684,6 +719,47 @@ export function AdminDashboard() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Demo Reset Confirmation Modal */}
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="arcade-card w-full max-w-xs rounded-3xl border-amber-400/50 p-5 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/20 text-gold">
+              <RotateCcw className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-black text-white">
+              איפוס נקודות (הדגמה)
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+              לאפס את כל הנקודות ויומן הפעילות של{" "}
+              <span className="font-bold text-white">{resetTarget.name}</span>{" "}
+              ל-0?
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setResetTarget(null)}
+                className="flex-1 rounded-xl border border-white/15 bg-navy py-2.5 text-sm font-bold text-slate-300"
+              >
+                ביטול
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => void handleConfirmReset()}
+                className="flex-1 rounded-xl bg-gold py-2.5 text-sm font-black text-navy shadow-neon-gold disabled:opacity-50"
+              >
+                {resetting ? "מאפס..." : "אפס ל-0"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

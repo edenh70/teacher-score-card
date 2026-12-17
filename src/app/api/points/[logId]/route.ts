@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isValidStaffRequest } from "@/lib/auth";
 import { getSql, isDatabaseConfigured } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 type RouteContext = {
   params: Promise<{ logId: string }>;
 };

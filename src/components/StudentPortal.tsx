@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { getStaffHeaders, getStaffToken, clearStaffToken } from "@/lib/auth-client";
+import React, { useCallback, useEffect, useState } from "react";
+import { clearStaffToken, getStaffHeaders, getStaffToken } from "@/lib/auth-client";
 import type { Student } from "@/lib/types";
 import { PinModal } from "./PinModal";
 import { StudentView } from "./StudentView";
@@ -38,8 +38,9 @@ export function StudentPortal({
       }
 
       try {
-        const res = await fetch("/api/auth/verify", {
+        const res = await fetch("/api/auth/pin", {
           headers: getStaffHeaders(),
+          cache: "no-store",
         });
         const data = (await res.json()) as { valid?: boolean };
         if (!active) return;
@@ -71,6 +72,60 @@ export function StudentPortal({
     };
   }, []);
 
+  const syncStudentFromServer = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/students/${student.id}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        student?: Student;
+        todayPoints?: number;
+      };
+      if (data.student) {
+        setStudent((prev) =>
+          prev.total_points === data.student!.total_points &&
+          prev.points_per_medal === data.student!.points_per_medal &&
+          prev.name === data.student!.name &&
+          prev.avatar === data.student!.avatar
+            ? prev
+            : data.student!
+        );
+      }
+      if (typeof data.todayPoints === "number") {
+        setTodayPoints(data.todayPoints);
+      }
+    } catch {
+      // Ignore transient polling errors
+    }
+  }, [student.id]);
+
+  // Live demo sync: 4s visibility-aware polling + focus/visibility refresh in Student View
+  useEffect(() => {
+    if (!authChecked || viewMode !== "student") return;
+
+    const handleVisibleOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void syncStudentFromServer();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncStudentFromServer();
+      }
+    }, 4000);
+
+    window.addEventListener("focus", handleVisibleOrFocus);
+    document.addEventListener("visibilitychange", handleVisibleOrFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleVisibleOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibleOrFocus);
+    };
+  }, [authChecked, viewMode, syncStudentFromServer]);
+
   function handleStudentUpdated(updated: Student, pointsDelta: number) {
     setStudent(updated);
     setTodayPoints((prev) => Math.max(0, prev + pointsDelta));
@@ -80,6 +135,12 @@ export function StudentPortal({
     setPinModalOpen(false);
     setIsStaff(true);
     setViewMode("teacher");
+  }
+
+  function handleStaffLogout() {
+    clearStaffToken();
+    setIsStaff(false);
+    setViewMode("student");
   }
 
   if (!authChecked) {
@@ -100,6 +161,7 @@ export function StudentPortal({
           student={student}
           onStudentUpdated={handleStudentUpdated}
           onSwitchToStudentView={() => setViewMode("student")}
+          onLogoutStaff={handleStaffLogout}
         />
       ) : (
         <StudentView

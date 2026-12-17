@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { isValidStaffRequest } from "@/lib/auth";
 import { getSql, isDatabaseConfigured } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 function isValidScore(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 3;
 }
