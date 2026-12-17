@@ -321,7 +321,7 @@ export function AdminDashboard() {
           dismissible={false}
           onUnlocked={() => setAuthorized(true)}
           title="פאנל ניהול מחנכת"
-          subtitle="הזינו קוד צוות (ברירת מחדל: 1234)"
+          subtitle="הזינו קוד צוות"
         />
       </div>
     );

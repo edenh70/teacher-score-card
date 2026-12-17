@@ -132,7 +132,7 @@ export function HomeClient({ demoStudent, dbConfigured }: HomeClientProps) {
           router.push("/admin");
         }}
         title="כניסת צוות / ניהול"
-        subtitle="הזינו קוד צוות (ברירת מחדל: 1234)"
+        subtitle="הזינו קוד צוות"
       />
     </div>
   );
